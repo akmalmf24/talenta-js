@@ -25,7 +25,8 @@ services:
       - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN:-}
       - TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID:-}
     ports:
-      - "${PORT:-8000}:8000"
+      # Host and container port both follow PORT so nginx can proxy to any value.
+      - "${PORT:-8000}:${PORT:-8000}"
     volumes:
       # Persist the accounts/activity database across restarts.
       - ./data:/app/data
