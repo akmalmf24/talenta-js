@@ -1,0 +1,13 @@
+node_modules
+data
+.git
+.env
+*.log
+experiment
+talenta-apk
+postman
+frida-scripts
+burp
+**/.DS_Store
+debug-screenshot.png
+debug-page.html

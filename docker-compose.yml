@@ -1,0 +1,36 @@
+services:
+  talenta:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: talenta-attendance
+    image: talenta-attendance:latest
+    restart: unless-stopped
+    environment:
+      - TZ=${TZ:-Asia/Jakarta}
+      - PORT=${PORT:-8000}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-admin}
+      - SECRET_KEY=${SECRET_KEY:-}
+      - DB_PATH=${DB_PATH:-/app/data/talenta.db}
+      - LOGIN_HEADED=${LOGIN_HEADED:-true}
+      # Optional single account seeded on first run (manage the rest in the panel)
+      - LABEL=${LABEL:-}
+      - EMAIL=${EMAIL:-}
+      - PASSWORD=${PASSWORD:-}
+      - COMPANY_ID=${COMPANY_ID:-}
+      - LATITUDE=${LATITUDE:--6.000}
+      - LONGITUDE=${LONGITUDE:-107.000}
+      - TIME_CLOCK_IN=${TIME_CLOCK_IN:-08:50}
+      - TIME_CLOCK_OUT=${TIME_CLOCK_OUT:-18:15}
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN:-}
+      - TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID:-}
+    ports:
+      - "${PORT:-8000}:8000"
+    volumes:
+      # Persist the accounts/activity database across restarts.
+      - ./data:/app/data
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"

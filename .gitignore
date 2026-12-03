@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+
+# Secrets & environment files (the .example templates stay tracked)
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Database — holds account passwords and OAuth tokens
+data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# Runtime / debug output (login page dumps can contain session data)
+*.log
+debug-screenshot.png
+debug-page.html
+**/debug-screenshot.png
+**/debug-page.html
+
+# Reverse-engineering / capture artifacts (sensitive or large)
+talenta-apk/
+*.apk
+*.har
+/burp
+experiment/IMG_*.jpeg
+experiment/IMG_*.jpg
+
+# OS cruft
+**/.DS_Store

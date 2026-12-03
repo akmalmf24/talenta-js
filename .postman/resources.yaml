@@ -1,0 +1,7 @@
+cloudResources:
+  collections:
+    ../postman/collections/Talenta - RE: 39787708-7481710d-398d-4c94-b98a-1cee6b1ffd5b
+  environments:
+    ../postman/environments/Talenta - RE.environment.yaml: 39787708-51b6305d-b69b-4879-b6dd-3d54fe29388c
+workspace:
+  id: 2ecce0cb-de1b-4b67-8b42-169f937b5db2

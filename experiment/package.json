@@ -1,0 +1,16 @@
+{
+  "name": "experiment",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Headless Chromium automation to complete Mekari Account OAuth2 PKCE login and extract auth_code/code_verifier (authorized internal testing).",
+  "type": "commonjs",
+  "main": "login.js",
+  "scripts": {
+    "postinstall": "playwright install --with-deps chromium",
+    "start": "node login.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "playwright": "^1.47.0"
+  }
+}

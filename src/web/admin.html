@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Talenta Attendance</title>
+    <link rel="stylesheet" href="/base.css">
+    <style>
+        /* top bar */
+        .topbar {
+            position: sticky; top: 0; z-index: 20;
+            height: 56px; display: flex; align-items: center; justify-content: space-between;
+            padding: 0 24px; background: var(--deep); border-bottom: 1px solid var(--line);
+        }
+        .brand { display: flex; align-items: center; gap: 10px; }
+        .brand .mark {
+            width: 28px; height: 28px; border-radius: 7px; background: var(--raised);
+            border: 1px solid var(--line); display: flex; align-items: center; justify-content: center;
+        }
+        .brand .mark .ic { color: var(--accent); }
+        .brand .name { font-size: 15px; font-weight: 500; }
+        .brand .name span { color: var(--muted); font-weight: 400; }
+        .topbar-actions { display: flex; align-items: center; gap: 8px; }
+
+        .page { max-width: 1280px; margin: 0 auto; padding: 32px 24px 64px; }
+        .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+        .page-title { font-size: 28px; font-weight: 500; line-height: 1.15; }
+        .page-meta { font-size: 13px; color: var(--muted); margin-top: 4px; }
+
+        /* account grid */
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; margin-bottom: 48px; }
+        .card {
+            background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+            padding: 20px; display: flex; flex-direction: column; gap: 16px;
+            transition: border-color 140ms var(--ease);
+            animation: rise 400ms var(--ease) both;
+        }
+        .card:hover { border-color: var(--line-2); }
+        @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+        .ac-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+        .ac-id { display: flex; align-items: center; gap: 10px; min-width: 0; }
+        .ac-name { font-size: 15px; font-weight: 500; }
+        .ac-mail { font-family: var(--mono); font-size: 12px; color: var(--muted); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .ac-state { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--text-2); white-space: nowrap; }
+
+        /* the moment: today's punch card */
+        .punch { display: grid; grid-template-columns: 1fr 1fr 1fr; background: var(--raised); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+        .punch-col { padding: 12px 14px; }
+        .punch-col + .punch-col { border-left: 1px solid var(--line); }
+        .punch-label { font-size: 11px; color: var(--muted); margin-bottom: 7px; }
+        .punch-val { display: flex; align-items: center; gap: 7px; font-family: var(--mono); font-size: 16px; color: var(--text); font-variant-numeric: tabular-nums; }
+        .punch-val.na { color: var(--muted); }
+        .shift-chip { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--text); }
+
+        .ac-sched { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+        .ac-sched .arrow { color: var(--line-2); margin: 0 2px; }
+        .ac-sched .sep { margin: 0 6px; color: var(--line-2); }
+
+        .ac-actions { display: flex; gap: 8px; }
+        .ac-actions .btn { flex: 1; }
+        .ac-foot { display: flex; gap: 8px; padding-top: 4px; border-top: 1px solid var(--line); }
+
+        /* activity */
+        .section-head { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+        .section-title { font-size: 16px; font-weight: 500; }
+        .log {
+            background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+            overflow: hidden;
+        }
+        .log-row { display: grid; grid-template-columns: 16px 140px 88px 1fr auto; align-items: center; gap: 12px; padding: 12px 16px; font-size: 13px; }
+        .log-row + .log-row { border-top: 1px solid var(--line); }
+        .log-acct { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .log-action { color: var(--text-2); }
+        .log-msg { color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .log-msg .trig { color: var(--muted); }
+        .log-time { font-family: var(--mono); font-size: 12px; color: var(--muted); white-space: nowrap; }
+
+        .empty { padding: 48px 24px; text-align: center; color: var(--muted); font-size: 14px; }
+        .spin { width: 20px; height: 20px; border: 2px solid var(--line-2); border-top-color: var(--text-2); border-radius: 50%; animation: spin 700ms linear infinite; margin: 48px auto; }
+        .spin-sm { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--line-2); border-top-color: var(--text-2); border-radius: 50%; animation: spin 700ms linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* modal */
+        .overlay { position: fixed; inset: 0; background: rgba(8,8,9,0.72); display: none; align-items: flex-start; justify-content: center; z-index: 50; padding: 40px 16px; overflow-y: auto; }
+        .overlay.show { display: flex; animation: fade 160ms var(--ease); }
+        @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+        .modal { width: 100%; max-width: 600px; background: var(--surface); border: 1px solid var(--line-2); border-radius: 16px; padding: 24px; animation: rise 240ms var(--ease); }
+        .modal-wide { max-width: 1040px; }
+        .modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+        .modal h2 { font-size: 18px; font-weight: 500; }
+        .modal .hint { color: var(--text-2); font-size: 13px; margin-top: 4px; }
+
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        .field { display: flex; flex-direction: column; }
+        .field.full { grid-column: 1 / -1; }
+        .field label { font-size: 12px; color: var(--muted); margin-bottom: 7px; }
+        .field input {
+            height: 38px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line);
+            background: var(--raised); color: var(--text); font: 400 14px/1 'Geist', sans-serif; outline: none;
+            transition: border-color 140ms var(--ease);
+        }
+        .field input::placeholder { color: var(--muted); }
+        .field input:focus { border-color: var(--accent); }
+        .group-label { grid-column: 1 / -1; font-size: 12px; color: var(--muted); padding-top: 12px; margin-top: 4px; border-top: 1px solid var(--line); }
+        .switch { display: flex; align-items: center; gap: 10px; align-self: end; height: 38px; }
+        .switch input { width: 16px; height: 16px; accent-color: var(--accent); }
+        .switch label { font-size: 14px; color: var(--text); margin: 0; }
+        .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; }
+
+        /* calendar */
+        .cal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+        .cal-nav { display: flex; align-items: center; gap: 8px; }
+        .cal-month { font-family: var(--mono); font-size: 16px; color: var(--text); min-width: 160px; }
+        .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+        .cal-dow { text-align: left; padding: 4px 8px; font-size: 12px; color: var(--muted); }
+        .cal-cell { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; min-height: 76px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+        .cal-cell.other { opacity: 0.4; }
+        .cal-cell.today { border-color: var(--accent); }
+        .cal-day { font-family: var(--mono); font-size: 13px; color: var(--text-2); }
+        .cal-cell.today .cal-day { color: var(--accent); }
+        .cal-shift { font-size: 11px; padding: 3px 7px; border-radius: 5px; width: fit-content; }
+        .s-wfa { color: #8fe3bd; background: rgba(76,195,138,0.14); }
+        .s-wfo { color: #f0c07a; background: rgba(232,163,61,0.16); }
+        .s-hol { color: #eda0a3; background: rgba(229,72,77,0.16); }
+        .s-off { color: var(--muted); background: rgba(237,237,237,0.06); }
+        .cal-legend { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+        .legend-item { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-2); }
+        .legend-swatch { width: 10px; height: 10px; border-radius: 3px; }
+
+        /* toast */
+        .toast { position: fixed; bottom: 24px; right: 24px; max-width: 360px; background: var(--raised); border: 1px solid var(--line-2); border-left: 2px solid var(--muted); color: var(--text); padding: 12px 16px; border-radius: 8px; z-index: 100; opacity: 0; transform: translateY(8px); transition: opacity 180ms var(--ease), transform 180ms var(--ease); font-size: 13px; pointer-events: none; }
+        .toast.show { opacity: 1; transform: none; }
+        .toast.ok { border-left-color: var(--pos); }
+        .toast.err { border-left-color: var(--neg); }
+
+        /* confirm dialog */
+        .confirm-modal { max-width: 420px; }
+        .confirm-head { display: flex; gap: 14px; align-items: flex-start; }
+        .confirm-badge { width: 38px; height: 38px; border-radius: 10px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: var(--raised); border: 1px solid var(--line); color: var(--text-2); }
+        .confirm-badge.warn { color: var(--accent); background: rgba(232,163,61,0.12); border-color: rgba(232,163,61,0.3); }
+        .confirm-badge.danger { color: var(--neg); background: rgba(229,72,77,0.12); border-color: rgba(229,72,77,0.3); }
+        .confirm-head h2 { font-size: 16px; font-weight: 500; margin-bottom: 6px; }
+        .confirm-msg { font-size: 14px; line-height: 20px; color: var(--text-2); white-space: pre-line; }
+        .confirm-msg b { color: var(--text); font-weight: 500; }
+        .btn-danger-solid { background: var(--neg); color: #fff; border-color: transparent; }
+        .btn-danger-solid .ic { color: #fff; }
+        .btn-danger-solid:hover { background: #d63d42; border-color: transparent; }
+
+        .credit { text-align: center; font-size: 12px; color: var(--muted); padding: 24px; }
+        .credit a { color: var(--text-2); text-decoration: none; }
+
+        /* tablets */
+        @media (max-width: 640px) {
+            .grid { grid-template-columns: 1fr; }
+        }
+
+        /* phones */
+        @media (max-width: 560px) {
+            .topbar { padding: 0 16px; }
+            .page { padding: 20px 16px 48px; }
+            .page-head { flex-direction: column; align-items: stretch; gap: 16px; }
+            .page-title { font-size: 24px; }
+            .page-head .btn-primary { width: 100%; }
+
+            .form-grid { grid-template-columns: 1fr; }
+            .log-row { grid-template-columns: 16px 1fr auto; }
+            .log-action, .log-msg { display: none; }
+
+            .overlay { padding: 12px 8px; }
+            .modal { padding: 20px; border-radius: 14px; }
+
+            .cal-head { flex-wrap: wrap; }
+            .cal-month { min-width: 0; font-size: 15px; }
+            .cal-grid { gap: 4px; }
+            .cal-dow { padding: 4px; font-size: 11px; }
+            .cal-cell { min-height: 56px; padding: 6px; border-radius: 6px; gap: 4px; }
+            .cal-day { font-size: 12px; }
+            .cal-shift { font-size: 10px; padding: 2px 5px; }
+
+            .punch-col { padding: 10px; }
+            .punch-val { font-size: 15px; }
+
+            .toast { left: 12px; right: 12px; bottom: 12px; max-width: none; }
+        }
+
+        /* small phones */
+        @media (max-width: 400px) {
+            .brand .name span { display: none; }
+            .ac-actions { flex-wrap: wrap; }
+            .ac-actions .btn { flex: 1 1 calc(50% - 4px); }
+        }
+    </style>
+</head>
+<body>
+    <div class="topbar">
+        <div class="brand">
+            <div class="mark"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
+            <div class="name">Talenta <span>Attendance</span></div>
+        </div>
+        <div class="topbar-actions">
+            <button class="btn btn-quiet btn-sm" onclick="refreshAll()" title="Refresh" id="refreshBtn"></button>
+            <a class="btn btn-quiet btn-sm" href="/logout">Log out</a>
+        </div>
+    </div>
+
+    <div class="page">
+        <div class="page-head">
+            <div>
+                <div class="page-title">Accounts</div>
+                <div class="page-meta" id="pageMeta">Loading</div>
+            </div>
+            <button class="btn btn-primary" onclick="openCreate()" id="addBtn">Add account</button>
+        </div>
+
+        <div class="grid" id="cards"><div class="spin"></div></div>
+
+        <div class="section-head"><div class="section-title">Activity</div></div>
+        <div class="log" id="logs"><div class="empty">No activity yet</div></div>
+    </div>
+
+    <!-- Account form modal -->
+    <div class="overlay" id="formOverlay">
+        <div class="modal">
+            <div class="modal-head">
+                <div>
+                    <h2 id="formTitle">Add account</h2>
+                    <div class="hint">Credentials are stored on the server and used to sign in to Talenta</div>
+                </div>
+                <button class="btn btn-quiet btn-icon btn-sm" onclick="closeForm()" id="formClose"></button>
+            </div>
+            <form id="accountForm" onsubmit="return submitForm(event)">
+                <input type="hidden" id="f_id">
+                <div class="form-grid">
+                    <div class="field"><label>Label</label><input id="f_label" required placeholder="Budi"></div>
+                    <div class="field"><label>Email</label><input id="f_email" type="email" placeholder="name@company.com"></div>
+                    <div class="field"><label>Password</label><input id="f_password" type="password" placeholder="Mekari password"></div>
+                    <div class="field"><label>Company ID</label><input id="f_company_id" placeholder="2767"></div>
+
+                    <div class="group-label">Schedule</div>
+                    <div class="field"><label>Clock in</label><input id="f_clock_in_time" placeholder="08:50"></div>
+                    <div class="field"><label>Clock out</label><input id="f_clock_out_time" placeholder="18:15"></div>
+                    <div class="field"><label>Random jitter (minutes)</label><input id="f_jitter_minutes" type="number" min="0" value="10"></div>
+                    <div class="switch"><input type="checkbox" id="f_wfa_only" checked><label for="f_wfa_only">WFA only, skip WFO days</label></div>
+                    <div class="switch"><input type="checkbox" id="f_enabled" checked><label for="f_enabled">Automation enabled</label></div>
+
+                    <div class="group-label">Location</div>
+                    <div class="field"><label>Latitude</label><input id="f_latitude" placeholder="-6.000"></div>
+                    <div class="field"><label>Longitude</label><input id="f_longitude" placeholder="107.000"></div>
+
+                    <div class="group-label">Device (optional — falls back to defaults)</div>
+                    <div class="field"><label>Device ID</label><input id="f_device_id" placeholder="306ec412e1785171"></div>
+                    <div class="field"><label>App version</label><input id="f_app_version" placeholder="2.127.0"></div>
+                    <div class="field"><label>Device model</label><input id="f_device_model" placeholder="Xiaomi M2004J19C"></div>
+                    <div class="field"><label>OS version</label><input id="f_os_version" placeholder="Android 11"></div>
+
+                    <div class="group-label">Telegram notifications</div>
+                    <div class="field"><label>Bot token</label><input id="f_telegram_bot_token" placeholder="123:ABC"></div>
+                    <div class="field"><label>Chat ID</label><input id="f_telegram_chat_id" placeholder="123456789"></div>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-quiet" onclick="closeForm()">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="formSubmit">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Schedule modal -->
+    <div class="overlay" id="calOverlay">
+        <div class="modal modal-wide">
+            <div class="modal-head">
+                <div>
+                    <h2 id="calTitle">Schedule</h2>
+                    <div class="hint" id="calSub"></div>
+                </div>
+                <button class="btn btn-quiet btn-icon btn-sm" onclick="closeCal()" id="calClose"></button>
+            </div>
+            <div class="cal-head">
+                <div class="cal-month" id="calMonth"></div>
+                <div class="cal-nav">
+                    <button class="btn btn-quiet btn-icon btn-sm" onclick="calPrev()" id="calPrevBtn"></button>
+                    <button class="btn btn-quiet btn-sm" onclick="calToday()">Today</button>
+                    <button class="btn btn-quiet btn-icon btn-sm" onclick="calNext()" id="calNextBtn"></button>
+                </div>
+            </div>
+            <div id="calBody"><div class="spin"></div></div>
+            <div class="cal-legend">
+                <div class="legend-item"><span class="legend-swatch" style="background:rgba(76,195,138,0.5)"></span>WFA</div>
+                <div class="legend-item"><span class="legend-swatch" style="background:rgba(232,163,61,0.6)"></span>WFO</div>
+                <div class="legend-item"><span class="legend-swatch" style="background:rgba(229,72,77,0.5)"></span>Holiday</div>
+                <div class="legend-item"><span class="legend-swatch" style="background:rgba(237,237,237,0.18)"></span>Day off</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Confirm dialog -->
+    <div class="overlay" id="confirmOverlay">
+        <div class="modal confirm-modal">
+            <div class="confirm-head">
+                <div class="confirm-badge" id="confirmBadge"></div>
+                <div>
+                    <h2 id="confirmTitle"></h2>
+                    <div class="confirm-msg" id="confirmMsg"></div>
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-quiet" id="confirmCancel" onclick="closeConfirm(false)">Cancel</button>
+                <button class="btn btn-primary" id="confirmOk" onclick="closeConfirm(true)">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+<script>
+const ICONS = {
+  refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+  plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  login: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" x2="3" y1="12" y2="12"/>',
+  logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/>',
+  calendar: '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="M8 2v4"/><path d="M16 2v4"/>',
+  power: '<path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/>',
+  pencil: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+  trash: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+  left: '<path d="m15 18-6-6 6-6"/>',
+  right: '<path d="m9 18 6-6-6-6"/>',
+  alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>'
+};
+function icon(name, size){ size = size || 16; return '<svg class="ic" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">'+(ICONS[name]||'')+'</svg>'; }
+
+// place static icons
+document.getElementById('refreshBtn').innerHTML = icon('refresh') + 'Refresh';
+document.getElementById('addBtn').innerHTML = icon('plus') + 'Add account';
+document.getElementById('formClose').innerHTML = icon('x');
+document.getElementById('calClose').innerHTML = icon('x');
+document.getElementById('calPrevBtn').innerHTML = icon('left');
+document.getElementById('calNextBtn').innerHTML = icon('right');
+
+let ACCOUNTS = [];
+let todayStatus = {};  // account id -> latest /today result, for the double-clock guard
+
+function toast(msg, ok){
+  if (ok === undefined) ok = true;
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = 'toast show ' + (ok ? 'ok' : 'err');
+  setTimeout(function(){ t.className = 'toast'; }, 3200);
+}
+
+// Promise-based confirm dialog that matches the UI (replaces window.confirm).
+let confirmResolve = null;
+function confirmModal(opts){
+  opts = opts || {};
+  return new Promise(function(resolve){
+    confirmResolve = resolve;
+    const badge = document.getElementById('confirmBadge');
+    badge.className = 'confirm-badge ' + (opts.variant || '');
+    badge.innerHTML = icon(opts.icon || 'alert', 18);
+    document.getElementById('confirmTitle').textContent = opts.title || 'Are you sure?';
+    document.getElementById('confirmMsg').textContent = opts.message || '';
+    const ok = document.getElementById('confirmOk');
+    ok.textContent = opts.confirmLabel || 'Confirm';
+    ok.className = 'btn ' + (opts.danger ? 'btn-danger-solid' : 'btn-primary');
+    document.getElementById('confirmOverlay').classList.add('show');
+    ok.focus();
+  });
+}
+function closeConfirm(result){
+  document.getElementById('confirmOverlay').classList.remove('show');
+  const r = confirmResolve; confirmResolve = null;
+  if (r) r(result);
+}
+
+async function api(url, opts){
+  const res = await fetch(url, Object.assign({headers:{'Content-Type':'application/json'}}, opts || {}));
+  if (res.status === 401) { window.location = '/login'; throw new Error('unauthorized'); }
+  const data = await res.json().catch(function(){ return {}; });
+  if (!res.ok || data.success === false) { throw new Error(data.message || data.error || ('HTTP ' + res.status)); }
+  return data;
+}
+
+function escapeHtml(s){ return (s||'').replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
+function shiftClass(shift){ if(!shift) return 's-off'; const s = shift.toLowerCase(); if(s==='wfa') return 's-wfa'; if(s==='wfo') return 's-wfo'; if(s.indexOf('holiday')>-1) return 's-hol'; return 's-off'; }
+
+function cardHtml(a){
+  const rule = a.wfa_only ? 'WFA only' : 'WFA and WFO';
+  return '<div class="card" style="animation-delay:' + (Math.min(ACCOUNTS.indexOf(a),6) * 40) + 'ms">'
+    + '<div class="ac-head">'
+      + '<div class="ac-id"><span class="dot ' + (a.enabled?'dot-pos':'dot-muted') + '"></span>'
+        + '<div style="min-width:0"><div class="ac-name">' + escapeHtml(a.label) + '</div>'
+        + '<div class="ac-mail">' + escapeHtml(a.email || 'no email') + '</div></div></div>'
+      + '<span class="ac-state">' + (a.enabled ? 'Enabled' : 'Disabled') + '</span>'
+    + '</div>'
+    + '<div class="punch">'
+      + '<div class="punch-col"><div class="punch-label">Clock in</div><div class="punch-val na" id="pin-' + a.id + '"><span class="spin-sm"></span></div></div>'
+      + '<div class="punch-col"><div class="punch-label">Clock out</div><div class="punch-val na" id="pout-' + a.id + '"><span class="spin-sm"></span></div></div>'
+      + '<div class="punch-col"><div class="punch-label">Shift today</div><div class="shift-chip" id="pshift-' + a.id + '"><span class="spin-sm"></span></div></div>'
+    + '</div>'
+    + '<div class="ac-sched">' + a.clock_in_time + '<span class="arrow">→</span>' + a.clock_out_time
+      + '<span class="sep">·</span>±' + a.jitter_minutes + 'm<span class="sep">·</span>' + rule + '</div>'
+    + '<div class="ac-actions">'
+      + '<button class="btn btn-sm" onclick="doClock(' + a.id + ',\'clockin\')">' + icon('login') + 'Clock in</button>'
+      + '<button class="btn btn-sm" onclick="doClock(' + a.id + ',\'clockout\')">' + icon('logout') + 'Clock out</button>'
+      + '<button class="btn btn-sm" onclick="openSchedule(' + a.id + ')">' + icon('calendar') + 'Schedule</button>'
+    + '</div>'
+    + '<div class="ac-foot">'
+      + '<button class="btn btn-quiet btn-sm" onclick="toggleEnabled(' + a.id + ',' + (a.enabled?0:1) + ')">' + icon('power') + (a.enabled?'Disable':'Enable') + '</button>'
+      + '<button class="btn btn-quiet btn-sm" onclick="openEdit(' + a.id + ')">' + icon('pencil') + 'Edit</button>'
+      + '<button class="btn btn-danger btn-sm" onclick="delAccount(' + a.id + ')">' + icon('trash') + 'Delete</button>'
+    + '</div></div>';
+}
+
+function refreshAll(){ todayCache.clear(); loadAll(); }
+
+async function loadAll(){
+  try {
+    const data = await api('/api/accounts');
+    ACCOUNTS = data.accounts;
+    const enabled = ACCOUNTS.filter(function(a){ return a.enabled; }).length;
+    document.getElementById('pageMeta').textContent = ACCOUNTS.length + (ACCOUNTS.length===1?' account':' accounts') + ' · ' + enabled + ' enabled';
+    const cards = document.getElementById('cards');
+    if (!ACCOUNTS.length) { cards.innerHTML = '<div class="empty">No accounts yet. Add one to start automating attendance.</div>'; }
+    else { cards.innerHTML = ACCOUNTS.map(cardHtml).join(''); ACCOUNTS.forEach(function(a){ loadToday(a.id); }); }
+    loadLogs();
+  } catch (e) { toast(e.message, false); }
+}
+
+function timePart(iso){ if(!iso) return null; const m = String(iso).match(/(\d{2}):(\d{2})/); return m ? m[1] + ':' + m[2] : null; }
+
+// Today (clock in/out + shift) cache per account, kept until local midnight so
+// reopening the panel shows the status instantly instead of a spinner. It is
+// stale-while-revalidate: cached value renders first, then a background fetch
+// refreshes it — so an auto clock done server-side still shows up on next load.
+const todayCache = {
+  KEY: 'talentaTodayCacheV2',
+  _data: null,
+  _load: function(){ if (this._data) return; try { this._data = JSON.parse(localStorage.getItem(this.KEY) || '{}'); } catch (e) { this._data = {}; } },
+  _save: function(){ try { localStorage.setItem(this.KEY, JSON.stringify(this._data)); } catch (e) {} },
+  _midnight: function(){ const d = new Date(); d.setHours(24, 0, 0, 0); return d.getTime(); },
+  get: function(id){ this._load(); const e = this._data[id]; if (!e) return null; if (Date.now() > e.exp) { delete this._data[id]; this._save(); return null; } return e.v; },
+  set: function(id, v){ this._load(); this._data[id] = { v: v, exp: this._midnight() }; this._save(); },
+  clear: function(id){ this._load(); if (id == null) { this._data = {}; } else { delete this._data[id]; } this._save(); }
+};
+
+function renderToday(id, d){
+  const pin = document.getElementById('pin-' + id);
+  const pout = document.getElementById('pout-' + id);
+  const psh = document.getElementById('pshift-' + id);
+  const ti = timePart(d.clock_in_at), to = timePart(d.clock_out_at);
+  if (pin) {
+    if (d.clocked_in) { pin.className = 'punch-val'; pin.innerHTML = '<span class="dot dot-pos"></span>' + (ti || 'done'); }
+    else { pin.className = 'punch-val na'; pin.innerHTML = '<span class="dot dot-muted"></span>—'; }
+  }
+  if (pout) {
+    if (d.clocked_out) { pout.className = 'punch-val'; pout.innerHTML = '<span class="dot dot-pos"></span>' + (to || 'done'); }
+    else { pout.className = 'punch-val na'; pout.innerHTML = '<span class="dot dot-muted"></span>—'; }
+  }
+  if (psh) {
+    if (d.shift) { psh.innerHTML = '<span class="dot" style="background:' + shiftColor(d.shift) + '"></span>' + escapeHtml(d.shift); }
+    else { psh.innerHTML = '<span class="dot dot-muted"></span>unknown'; }
+  }
+}
+
+function todayNA(id){
+  const pin = document.getElementById('pin-' + id), pout = document.getElementById('pout-' + id), psh = document.getElementById('pshift-' + id);
+  if (pin) pin.innerHTML = '<span class="dot dot-muted"></span>n/a';
+  if (pout) pout.innerHTML = '<span class="dot dot-muted"></span>n/a';
+  if (psh) psh.innerHTML = '<span class="dot dot-muted"></span>n/a';
+}
+
+async function loadToday(id){
+  const cached = todayCache.get(id);
+  if (cached) {
+    todayStatus[id] = cached;
+    renderToday(id, cached);           // instant, no spinner
+  } else {
+    const pin = document.getElementById('pin-' + id), pout = document.getElementById('pout-' + id), psh = document.getElementById('pshift-' + id);
+    if (pin) { pin.className = 'punch-val na'; pin.innerHTML = '<span class="spin-sm"></span>'; }
+    if (pout) { pout.className = 'punch-val na'; pout.innerHTML = '<span class="spin-sm"></span>'; }
+    if (psh) { psh.innerHTML = '<span class="spin-sm"></span>'; }
+  }
+  // Always revalidate in the background and refresh the cache.
+  try {
+    const d = await api('/api/accounts/' + id + '/today');
+    todayStatus[id] = d;
+    todayCache.set(id, d);
+    renderToday(id, d);
+  } catch (e) {
+    delete todayStatus[id];
+    if (!cached) todayNA(id);           // keep showing cache if the refresh failed
+  }
+}
+
+function shiftColor(shift){ const s = (shift||'').toLowerCase(); if(s==='wfa') return '#4cc38a'; if(s==='wfo') return '#e8a33d'; if(s.indexOf('holiday')>-1) return '#e5484d'; return '#85858b'; }
+
+async function loadLogs(){
+  try {
+    const d = await api('/api/logs?limit=40');
+    const box = document.getElementById('logs');
+    if (!d.logs.length) { box.innerHTML = '<div class="empty">No activity yet</div>'; return; }
+    box.innerHTML = d.logs.map(function(l){
+      const cls = l.status === 'success' ? 'dot-pos' : (l.status === 'failed' ? 'dot-neg' : 'dot-muted');
+      return '<div class="log-row">'
+        + '<span class="dot ' + cls + '"></span>'
+        + '<span class="log-acct">' + escapeHtml(l.account_label || '—') + '</span>'
+        + '<span class="log-action">' + (l.action === 'clockout' ? 'Clock out' : 'Clock in') + '</span>'
+        + '<span class="log-msg">' + escapeHtml(l.message) + ' <span class="trig">· ' + escapeHtml(l.trigger) + '</span></span>'
+        + '<span class="log-time">' + (l.created_at || '').replace('T', ' ') + '</span>'
+      + '</div>';
+    }).join('');
+  } catch (e) { /* ignore */ }
+}
+
+async function doClock(id, action){
+  const isOut = action === 'clockout';
+  const verb = isOut ? 'Clock out' : 'Clock in';
+  const acc = ACCOUNTS.find(function(x){ return x.id === id; });
+  const name = acc ? acc.label : ('#' + id);
+  const t = todayStatus[id] || {};
+  const already = isOut ? t.clocked_out : t.clocked_in;
+  const at = timePart(isOut ? t.clock_out_at : t.clock_in_at);
+
+  let force = false, ok;
+  if (already) {
+    // Already clocked today — warn and ask to confirm a double clock.
+    force = true;
+    ok = await confirmModal({
+      title: 'Double ' + verb.toLowerCase() + '?',
+      message: name + ' already clocked ' + (isOut ? 'out' : 'in') + ' today'
+             + (at ? (' at ' + at) : '') + '.\n\nThis will record a duplicate '
+             + verb.toLowerCase() + '. Continue anyway?',
+      confirmLabel: verb + ' again',
+      variant: 'warn', icon: 'alert'
+    });
+  } else {
+    ok = await confirmModal({
+      title: verb + ' now?',
+      message: 'Trigger a manual ' + verb.toLowerCase() + ' for ' + name + '.',
+      confirmLabel: verb,
+      icon: isOut ? 'logout' : 'login'
+    });
+  }
+  if (!ok) return;
+
+  try {
+    const d = await api('/api/accounts/' + id + '/' + action, {method:'POST', body: JSON.stringify({force: force})});
+    toast(d.message || 'Done', d.data ? d.data.success : true);
+    todayCache.clear(id); loadToday(id); loadLogs();
+  } catch (e) { toast(e.message, false); }
+}
+
+async function toggleEnabled(id, enabled){
+  try {
+    await api('/api/accounts/' + id + '/enabled', {method:'POST', body: JSON.stringify({enabled: !!enabled})});
+    toast(enabled ? 'Automation enabled' : 'Automation disabled');
+    loadAll();
+  } catch (e) { toast(e.message, false); }
+}
+
+async function delAccount(id){
+  const a = ACCOUNTS.find(function(x){ return x.id === id; });
+  const ok = await confirmModal({
+    title: 'Delete account?',
+    message: 'Delete "' + (a ? a.label : id) + '"? This cannot be undone.',
+    confirmLabel: 'Delete', danger: true, variant: 'danger', icon: 'trash'
+  });
+  if (!ok) return;
+  try { await api('/api/accounts/' + id, {method:'DELETE'}); scheduleCache.clearAccount(id); toast('Account deleted'); loadAll(); }
+  catch (e) { toast(e.message, false); }
+}
+
+const FIELDS = ['label','email','password','company_id','clock_in_time','clock_out_time','jitter_minutes','latitude','longitude','device_id','app_version','device_model','os_version','telegram_bot_token','telegram_chat_id'];
+
+function openCreate(){
+  document.getElementById('formTitle').textContent = 'Add account';
+  document.getElementById('f_id').value = '';
+  FIELDS.forEach(function(f){ document.getElementById('f_' + f).value = ''; });
+  document.getElementById('f_clock_in_time').value = '08:50';
+  document.getElementById('f_clock_out_time').value = '18:15';
+  document.getElementById('f_jitter_minutes').value = '10';
+  document.getElementById('f_latitude').value = '-6.000';
+  document.getElementById('f_longitude').value = '107.000';
+  document.getElementById('f_wfa_only').checked = true;
+  document.getElementById('f_enabled').checked = true;
+  document.getElementById('f_password').placeholder = 'Mekari password';
+  document.getElementById('f_telegram_bot_token').placeholder = '123:ABC';
+  document.getElementById('formOverlay').classList.add('show');
+}
+
+function openEdit(id){
+  const a = ACCOUNTS.find(function(x){ return x.id === id; });
+  if (!a) return;
+  document.getElementById('formTitle').textContent = 'Edit ' + a.label;
+  document.getElementById('f_id').value = a.id;
+  document.getElementById('f_label').value = a.label || '';
+  document.getElementById('f_email').value = a.email || '';
+  document.getElementById('f_company_id').value = a.company_id || '';
+  document.getElementById('f_clock_in_time').value = a.clock_in_time || '';
+  document.getElementById('f_clock_out_time').value = a.clock_out_time || '';
+  document.getElementById('f_jitter_minutes').value = a.jitter_minutes;
+  document.getElementById('f_latitude').value = a.latitude || '';
+  document.getElementById('f_longitude').value = a.longitude || '';
+  document.getElementById('f_device_id').value = a.device_id || '';
+  document.getElementById('f_app_version').value = a.app_version || '';
+  document.getElementById('f_device_model').value = a.device_model || '';
+  document.getElementById('f_os_version').value = a.os_version || '';
+  document.getElementById('f_telegram_chat_id').value = a.telegram_chat_id || '';
+  document.getElementById('f_wfa_only').checked = !!a.wfa_only;
+  document.getElementById('f_enabled').checked = !!a.enabled;
+  document.getElementById('f_password').value = '';
+  document.getElementById('f_telegram_bot_token').value = '';
+  const keep = ' — leave blank to keep';
+  document.getElementById('f_password').placeholder = a.has_password ? ('Saved' + keep) : 'Mekari password';
+  document.getElementById('f_telegram_bot_token').placeholder = a.has_telegram_bot_token ? ('Saved' + keep) : '123:ABC';
+  document.getElementById('formOverlay').classList.add('show');
+}
+
+function closeForm(){ document.getElementById('formOverlay').classList.remove('show'); }
+
+async function submitForm(ev){
+  ev.preventDefault();
+  const id = document.getElementById('f_id').value;
+  const payload = {
+    wfa_only: document.getElementById('f_wfa_only').checked,
+    enabled: document.getElementById('f_enabled').checked
+  };
+  FIELDS.forEach(function(f){ payload[f] = document.getElementById('f_' + f).value; });
+  if (id) { ['password','telegram_bot_token'].forEach(function(s){ if (!payload[s]) delete payload[s]; }); }
+  try {
+    if (id) {
+      await api('/api/accounts/' + id, {method:'PUT', body: JSON.stringify(payload)});
+      scheduleCache.clearAccount(parseInt(id, 10));  // its schedule may have changed
+      toast('Changes saved');
+    } else {
+      await api('/api/accounts', {method:'POST', body: JSON.stringify(payload)}); toast('Account created');
+    }
+    closeForm(); loadAll();
+  } catch (e) { toast(e.message, false); }
+  return false;
+}
+
+/* calendar */
+let calAccountId = null, calDate = new Date();
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const DOW = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+
+// Per-month schedule cache, persisted in localStorage. A month that has been
+// opened is kept for one day so switching back to it does not re-fetch.
+const scheduleCache = {
+  KEY: 'talentaScheduleCacheV3',
+  TTL: 24 * 60 * 60 * 1000,
+  _data: null,
+  _load: function(){
+    if (this._data) return;
+    try { this._data = JSON.parse(localStorage.getItem(this.KEY) || '{}'); }
+    catch (e) { this._data = {}; }
+  },
+  _save: function(){ try { localStorage.setItem(this.KEY, JSON.stringify(this._data)); } catch (e) {} },
+  get: function(key){
+    this._load();
+    const entry = this._data[key];
+    if (!entry) return null;
+    if (Date.now() - entry.t > this.TTL) { delete this._data[key]; this._save(); return null; }
+    return entry.v;
+  },
+  set: function(key, value){ this._load(); this._data[key] = { v: value, t: Date.now() }; this._save(); },
+  clearAccount: function(accountId){
+    this._load();
+    const prefix = accountId + ':';
+    Object.keys(this._data).forEach(function(k){ if (k.indexOf(prefix) === 0) delete this._data[k]; }, this);
+    this._save();
+  },
+  clear: function(){ this._data = {}; try { localStorage.removeItem(this.KEY); } catch (e) {} }
+};
+
+function fmt(d){ return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+
+function openSchedule(id){
+  calAccountId = id; calDate = new Date();
+  const a = ACCOUNTS.find(function(x){ return x.id === id; });
+  document.getElementById('calTitle').textContent = 'Schedule';
+  document.getElementById('calSub').textContent = a ? (a.label + (a.email ? ' · ' + a.email : '')) : '';
+  document.getElementById('calOverlay').classList.add('show');
+  renderCal();
+}
+function closeCal(){ document.getElementById('calOverlay').classList.remove('show'); }
+function calPrev(){ calDate.setMonth(calDate.getMonth()-1); renderCal(); }
+function calNext(){ calDate.setMonth(calDate.getMonth()+1); renderCal(); }
+function calToday(){ calDate = new Date(); renderCal(); }
+
+async function renderCal(){
+  const y = calDate.getFullYear(), m = calDate.getMonth();
+  document.getElementById('calMonth').textContent = MONTHS[m] + ' ' + y;
+  const body = document.getElementById('calBody');
+  body.innerHTML = '<div class="spin"></div>';
+  const first = new Date(y, m, 1), last = new Date(y, m+1, 0);
+  const start = new Date(first); start.setDate(start.getDate() - start.getDay());
+  const end = new Date(last); end.setDate(end.getDate() + (6 - end.getDay()));
+  // Bind the cache entry to the account's company so a cached schedule can only
+  // ever render for the account it actually belongs to. If the account's
+  // company changes, the key changes and the stale entry is abandoned.
+  const calAcc = ACCOUNTS.find(function(x){ return x.id === calAccountId; });
+  const owner = (calAcc && calAcc.company_id) ? calAcc.company_id : 'na';
+  const cacheKey = calAccountId + ':' + owner + ':' + fmt(start) + '_' + fmt(end);
+  let map = {};
+  const cached = scheduleCache.get(cacheKey);
+  if (cached) {
+    map = cached;
+  } else {
+    try {
+      const d = await api('/api/accounts/' + calAccountId + '/schedule?start_date=' + fmt(start) + '&end_date=' + fmt(end));
+      (d.schedule || []).forEach(function(it){ map[it.date] = it; });
+      // Only cache when we actually got shift data. A transient upstream hiccup
+      // can return "success" with every shift null — caching that would show an
+      // empty calendar for up to a day even after the data is back.
+      if ((d.schedule || []).some(function(it){ return it.shift; })) {
+        scheduleCache.set(cacheKey, map);
+      }
+    } catch (e) {
+      body.innerHTML = '<div class="empty">' + escapeHtml(e.message) + '<br><br>Set the Company ID on this account to enable the schedule viewer.</div>';
+      return;
+    }
+  }
+  let html = '<div class="cal-grid">' + DOW.map(function(d){ return '<div class="cal-dow">' + d + '</div>'; }).join('');
+  const today = fmt(new Date());
+  let cur = new Date(start);
+  while (cur <= end) {
+    const ds = fmt(cur), inMonth = cur.getMonth() === m, shift = map[ds] ? map[ds].shift : null;
+    let cls = 'cal-cell'; if (!inMonth) cls += ' other'; if (ds === today) cls += ' today';
+    html += '<div class="' + cls + '"><div class="cal-day">' + cur.getDate() + '</div>'
+      + (shift ? '<div class="cal-shift ' + shiftClass(shift) + '">' + escapeHtml(shift) + '</div>' : '') + '</div>';
+    cur.setDate(cur.getDate() + 1);
+  }
+  html += '</div>';
+  body.innerHTML = html;
+}
+
+document.getElementById('confirmOverlay').addEventListener('click', function(e){ if (e.target.id === 'confirmOverlay') closeConfirm(false); });
+document.getElementById('formOverlay').addEventListener('click', function(e){ if (e.target.id === 'formOverlay') closeForm(); });
+document.getElementById('calOverlay').addEventListener('click', function(e){ if (e.target.id === 'calOverlay') closeCal(); });
+document.addEventListener('keydown', function(e){
+  if (e.key === 'Escape') { if (confirmResolve) closeConfirm(false); closeForm(); closeCal(); }
+  else if (e.key === 'Enter' && confirmResolve) { e.preventDefault(); closeConfirm(true); }
+});
+
+loadAll();
+</script>
+</body>
+</html>
