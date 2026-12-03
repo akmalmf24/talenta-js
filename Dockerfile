@@ -18,10 +18,12 @@ RUN apt-get update \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
-# Install dependencies first for better layer caching. Skip the postinstall
-# browser download — the base image already ships Chromium.
-COPY package.json ./
-RUN npm install --omit=dev --ignore-scripts
+# Install dependencies first for better layer caching. Use the lockfile so the
+# installed Playwright version matches the browsers bundled in this base image
+# (v1.47.0) — a newer Playwright would look for a browser revision that isn't
+# here. Skip the postinstall browser download; the base image already ships it.
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --ignore-scripts
 
 COPY . .
 

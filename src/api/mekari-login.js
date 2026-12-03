@@ -6,6 +6,8 @@
 // displayless VPS run it under Xvfb (scripts/run-headed-vps.sh).
 
 const crypto = require('crypto');
+const path = require('path');
+const fs = require('fs');
 const { chromium } = require('playwright');
 const config = require('../config/config');
 const { getLogger } = require('../core/logger');
@@ -13,6 +15,32 @@ const { getLogger } = require('../core/logger');
 const logger = getLogger('mekari-login');
 
 const NAV_TIMEOUT_MS = 60_000;
+
+// Chromium flags needed to launch inside Docker as root: without --no-sandbox
+// the sandbox fails (hang/crash), and a small /dev/shm crashes the renderer.
+const LAUNCH_ARGS = [
+  '--no-sandbox',
+  '--disable-setuid-sandbox',
+  '--disable-dev-shm-usage',
+  '--disable-gpu',
+];
+
+// Save a screenshot + page HTML so a failed/hung login can be inspected after
+// the fact (lands in the mounted data/ dir, so `docker cp`/volume pull works).
+async function dumpDebug(page, tag) {
+  try {
+    const dir = path.join(path.dirname(config.DB_PATH || 'data/talenta.db'), 'debug');
+    fs.mkdirSync(dir, { recursive: true });
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const png = path.join(dir, `login-${tag}-${stamp}.png`);
+    const html = path.join(dir, `login-${tag}-${stamp}.html`);
+    await page.screenshot({ path: png, fullPage: true }).catch(() => {});
+    fs.writeFileSync(html, await page.content().catch(() => ''));
+    logger.warn(`login debug saved: ${png}`);
+  } catch (error) {
+    logger.warn(`could not save login debug: ${error.message}`);
+  }
+}
 
 function b64url(buf) {
   return buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -78,10 +106,14 @@ async function login(email, password) {
   const redirectUri = config.REDIRECT_URI;
 
   logger.info(`starting Chromium login for ${email} (headed=${config.LOGIN_HEADED})`);
-  const browser = await chromium.launch({ headless: !config.LOGIN_HEADED });
+  const browser = await chromium.launch({
+    headless: !config.LOGIN_HEADED,
+    args: LAUNCH_ARGS,
+  });
+  let page;
   try {
     const context = await browser.newContext();
-    const page = await context.newPage();
+    page = await context.newPage();
     page.setDefaultNavigationTimeout(NAV_TIMEOUT_MS);
     page.setDefaultTimeout(NAV_TIMEOUT_MS);
 
@@ -119,6 +151,9 @@ async function login(email, password) {
     const token = await exchangeToken(codeVerifier, authCode);
     logger.info(`login OK for ${email} (expires_in=${token.expires_in}s)`);
     return token;
+  } catch (error) {
+    if (page) await dumpDebug(page, 'error');
+    throw error;
   } finally {
     await browser.close();
   }
