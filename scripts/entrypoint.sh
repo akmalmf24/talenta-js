@@ -1,24 +1,38 @@
 #!/usr/bin/env bash
 # Container entrypoint. The Mekari login drives a real (non-headless) Chromium,
-# so every command runs under a virtual X display (Xvfb) via xvfb-run.
+# which needs an X display. We start a virtual display (Xvfb) in the background
+# and point DISPLAY at it, instead of wrapping the long-running process in
+# xvfb-run — xvfb-run is meant for one-shot commands and hangs when it wraps a
+# forever-running server (it waits for Xvfb to be "ready" and never execs it).
 set -e
 
 mkdir -p "$(dirname "${DB_PATH:-/app/data/talenta.db}")" 2>/dev/null || true
 
-run() { exec xvfb-run -a --server-args="-screen 0 1280x800x24" "$@"; }
+DISPLAY_NUM="${DISPLAY_NUM:-99}"
+
+start_xvfb() {
+  # Remove any stale lock from a previous container start, then launch Xvfb
+  # detached. Chromium (via Playwright) finds it through DISPLAY.
+  rm -f "/tmp/.X${DISPLAY_NUM}-lock" 2>/dev/null || true
+  Xvfb ":${DISPLAY_NUM}" -screen 0 1280x800x24 -ac -nolisten tcp >/tmp/xvfb.log 2>&1 &
+  export DISPLAY=":${DISPLAY_NUM}"
+}
 
 case "$1" in
   scheduler|"")
     echo "Starting Talenta scheduler + admin panel..."
-    run node src/index.js
+    start_xvfb
+    exec node src/index.js
     ;;
   clockin)
     echo "Clocking in..."
-    run node src/cli.js clockin "${2:-}"
+    start_xvfb
+    exec node src/cli.js clockin "${2:-}"
     ;;
   clockout)
     echo "Clocking out..."
-    run node src/cli.js clockout "${2:-}"
+    start_xvfb
+    exec node src/cli.js clockout "${2:-}"
     ;;
   bash|sh)
     exec /bin/bash
