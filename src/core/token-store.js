@@ -121,6 +121,12 @@ function releaseLock(email) {
   getDb().prepare('DELETE FROM mekari_login_locks WHERE email = ?').run(email);
 }
 
+// In-process single-flight: concurrent callers for the same email share one
+// login promise, so a slow Chromium login never spawns a second browser. The
+// web panel and the scheduler run in the same process, so this map is the
+// authoritative guard; the DB lock below is extra defense across processes.
+const inFlightLogins = new Map(); // email -> Promise<accessToken>
+
 // Return a usable access token for an account, logging in via Chromium only
 // when needed. forceRefresh skips the cached token (used after a 401).
 async function ensureToken(account, forceRefresh = false) {
@@ -130,18 +136,35 @@ async function ensureToken(account, forceRefresh = false) {
     throw new Error(`account '${account.label}' has no email/password for login`);
   }
 
+  // Fast path: a still-valid cached token needs no login at all.
   if (!forceRefresh) {
     const entry = get(email);
     if (entry && !isExpired(entry)) return entry.access_token;
-  } else {
-    invalidate(email);
   }
+
+  // Join an in-progress login for this email instead of starting another one.
+  // A forceRefresh caller still joins: the in-flight login yields a fresh token.
+  const existing = inFlightLogins.get(email);
+  if (existing) return existing;
+
+  const promise = performLogin(email, password, forceRefresh).finally(() => {
+    inFlightLogins.delete(email);
+  });
+  inFlightLogins.set(email, promise);
+  return promise;
+}
+
+// Actually perform the login (one at a time per email, guaranteed by the
+// in-flight map in ensureToken). Keeps the DB lock + backoff for cross-process
+// safety and so a crash mid-login doesn't wedge future runs.
+async function performLogin(email, password, forceRefresh) {
+  if (forceRefresh) invalidate(email);
 
   if (isBackingOff(email)) {
     throw new Error(`skipping login: backing off after a recent failure (retry in ~${LOGIN_BACKOFF_MS / 1000}s)`);
   }
 
-  // Wait for any in-progress login, then reuse its result.
+  // Wait for any in-progress login in another process, then reuse its result.
   const deadline = Date.now() + LOCK_WAIT_TIMEOUT_MS;
   let acquired = false;
   while (true) {
