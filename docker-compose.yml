@@ -13,6 +13,8 @@ services:
       - SECRET_KEY=${SECRET_KEY:-}
       - DB_PATH=${DB_PATH:-/app/data/talenta.db}
       - LOGIN_HEADED=${LOGIN_HEADED:-true}
+      - REMINDER_ENABLED=${REMINDER_ENABLED:-true}
+      - REMINDER_DELAY_MINUTES=${REMINDER_DELAY_MINUTES:-30}
       # Optional single account seeded on first run (manage the rest in the panel)
       - LABEL=${LABEL:-}
       - EMAIL=${EMAIL:-}
