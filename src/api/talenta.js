@@ -12,6 +12,7 @@ const fs = require('fs');
 const config = require('../config/config');
 const { getLogger } = require('../core/logger');
 const time = require('../core/time');
+const cloudinaryImage = require('./cloudinary-image');
 
 const logger = getLogger('talenta');
 
@@ -95,11 +96,24 @@ async function submitAttendance(account, token, eventType, shift) {
   if (!officeHourId) throw new Error('could not determine attendance_office_hour_id for the shift');
   const scheduleDate = (shift && shift.schedule_date) || time.todayStr();
 
-  const photoPath = config.SELFIE_PHOTO_PATH;
-  if (!fs.existsSync(photoPath)) {
-    throw new Error(`selfie photo not found at ${photoPath}`);
+  // Selfie: prefer a random Cloudinary image for this account when configured;
+  // fall back to the bundled blank photo on any problem (getSelfieBuffer returns
+  // null rather than throwing), so a clock never fails over imagery.
+  let photoBuf;
+  let photoName = 'selfie.jpg';
+  let photoType = 'image/jpeg';
+  const cloudPhoto = await cloudinaryImage.getSelfieBuffer(account);
+  if (cloudPhoto) {
+    photoBuf = cloudPhoto.buffer;
+    photoName = cloudPhoto.filename || photoName;
+    photoType = cloudPhoto.contentType || photoType;
+  } else {
+    const photoPath = config.SELFIE_PHOTO_PATH;
+    if (!fs.existsSync(photoPath)) {
+      throw new Error(`selfie photo not found at ${photoPath}`);
+    }
+    photoBuf = fs.readFileSync(photoPath);
   }
-  const photoBuf = fs.readFileSync(photoPath);
 
   const form = new FormData();
   form.append('notes', '');
@@ -114,7 +128,7 @@ async function submitAttendance(account, token, eventType, shift) {
   form.append('mixpanel[Entry point]', 'Home');
   form.append('end_live_tracking', 'false');
   form.append('attendance_office_hour_setting_id', String(officeHourId));
-  form.append('selfie_photo', new Blob([photoBuf], { type: 'image/jpeg' }), 'selfie.jpg');
+  form.append('selfie_photo', new Blob([photoBuf], { type: photoType }), photoName);
 
   const url = `${config.API_BASE_URL}/internal/talenta-mobile/v3/attendance/organisations/${account.company_id}/attendance_clocks`;
   const res = await fetch(url, {

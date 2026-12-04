@@ -257,6 +257,12 @@
                     <div class="group-label">Telegram notifications</div>
                     <div class="field"><label>Bot token</label><input id="f_telegram_bot_token" placeholder="123:ABC"></div>
                     <div class="field"><label>Chat ID</label><input id="f_telegram_chat_id" placeholder="123456789"></div>
+
+                    <div class="group-label">Selfie photo (Cloudinary — optional, falls back to blank)</div>
+                    <div class="field"><label>Cloud name</label><input id="f_cloudinary_cloud_name" placeholder="my-cloud"></div>
+                    <div class="field"><label>API key</label><input id="f_cloudinary_api_key" placeholder="123456789012345"></div>
+                    <div class="field"><label>API secret</label><input id="f_cloudinary_api_secret" type="password" placeholder="••••••••"></div>
+                    <div class="field"><label>Folder (one folder, random pick)</label><input id="f_cloudinary_folder" placeholder="selfies"></div>
                 </div>
                 <div class="modal-actions">
                     <button type="button" class="btn btn-quiet" onclick="closeForm()">Cancel</button>
@@ -571,7 +577,7 @@ async function delAccount(id){
   catch (e) { toast(e.message, false); }
 }
 
-const FIELDS = ['label','email','password','company_id','clock_in_time','clock_out_time','jitter_minutes','latitude','longitude','device_id','app_version','device_model','os_version','telegram_bot_token','telegram_chat_id'];
+const FIELDS = ['label','email','password','company_id','clock_in_time','clock_out_time','jitter_minutes','latitude','longitude','device_id','app_version','device_model','os_version','telegram_bot_token','telegram_chat_id','cloudinary_cloud_name','cloudinary_api_key','cloudinary_api_secret','cloudinary_folder'];
 
 function openCreate(){
   document.getElementById('formTitle').textContent = 'Add account';
@@ -586,6 +592,7 @@ function openCreate(){
   document.getElementById('f_enabled').checked = true;
   document.getElementById('f_password').placeholder = 'Mekari password';
   document.getElementById('f_telegram_bot_token').placeholder = '123:ABC';
+  document.getElementById('f_cloudinary_api_secret').placeholder = '••••••••';
   document.getElementById('formOverlay').classList.add('show');
 }
 
@@ -607,13 +614,18 @@ function openEdit(id){
   document.getElementById('f_device_model').value = a.device_model || '';
   document.getElementById('f_os_version').value = a.os_version || '';
   document.getElementById('f_telegram_chat_id').value = a.telegram_chat_id || '';
+  document.getElementById('f_cloudinary_cloud_name').value = a.cloudinary_cloud_name || '';
+  document.getElementById('f_cloudinary_api_key').value = a.cloudinary_api_key || '';
+  document.getElementById('f_cloudinary_folder').value = a.cloudinary_folder || '';
   document.getElementById('f_wfa_only').checked = !!a.wfa_only;
   document.getElementById('f_enabled').checked = !!a.enabled;
   document.getElementById('f_password').value = '';
   document.getElementById('f_telegram_bot_token').value = '';
+  document.getElementById('f_cloudinary_api_secret').value = '';
   const keep = ' — leave blank to keep';
   document.getElementById('f_password').placeholder = a.has_password ? ('Saved' + keep) : 'Mekari password';
   document.getElementById('f_telegram_bot_token').placeholder = a.has_telegram_bot_token ? ('Saved' + keep) : '123:ABC';
+  document.getElementById('f_cloudinary_api_secret').placeholder = a.has_cloudinary_api_secret ? ('Saved' + keep) : '••••••••';
   document.getElementById('formOverlay').classList.add('show');
 }
 
@@ -627,7 +639,7 @@ async function submitForm(ev){
     enabled: document.getElementById('f_enabled').checked
   };
   FIELDS.forEach(function(f){ payload[f] = document.getElementById('f_' + f).value; });
-  if (id) { ['password','telegram_bot_token'].forEach(function(s){ if (!payload[s]) delete payload[s]; }); }
+  if (id) { ['password','telegram_bot_token','cloudinary_api_secret'].forEach(function(s){ if (!payload[s]) delete payload[s]; }); }
   try {
     if (id) {
       await api('/api/accounts/' + id, {method:'PUT', body: JSON.stringify(payload)});

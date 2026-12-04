@@ -21,6 +21,9 @@ const ACCOUNT_COLUMNS = [
   'wfa_only', 'enabled',
   'device_id', 'app_version', 'device_model', 'os_version',
   'telegram_bot_token', 'telegram_chat_id',
+  // Optional per-account Cloudinary source for the selfie photo. When set, a
+  // random image is pulled from the single folder; otherwise the blank photo.
+  'cloudinary_cloud_name', 'cloudinary_api_key', 'cloudinary_api_secret', 'cloudinary_folder',
 ];
 
 function getDb() {
@@ -58,6 +61,10 @@ function init(db) {
       os_version         TEXT    NOT NULL DEFAULT '',
       telegram_bot_token TEXT    NOT NULL DEFAULT '',
       telegram_chat_id   TEXT    NOT NULL DEFAULT '',
+      cloudinary_cloud_name  TEXT NOT NULL DEFAULT '',
+      cloudinary_api_key     TEXT NOT NULL DEFAULT '',
+      cloudinary_api_secret  TEXT NOT NULL DEFAULT '',
+      cloudinary_folder      TEXT NOT NULL DEFAULT '',
       created_at         TEXT    NOT NULL DEFAULT '',
       updated_at         TEXT    NOT NULL DEFAULT ''
     );
@@ -114,6 +121,28 @@ function init(db) {
       failed_at TEXT NOT NULL
     );
   `);
+
+  migrate(db);
+}
+
+// Add columns introduced after a DB was first created. CREATE TABLE IF NOT
+// EXISTS won't alter an existing table, so bring older databases up to date.
+function migrate(db) {
+  const existing = new Set(
+    db.prepare("PRAGMA table_info(accounts)").all().map((c) => c.name)
+  );
+  const wanted = [
+    ['cloudinary_cloud_name', "TEXT NOT NULL DEFAULT ''"],
+    ['cloudinary_api_key', "TEXT NOT NULL DEFAULT ''"],
+    ['cloudinary_api_secret', "TEXT NOT NULL DEFAULT ''"],
+    ['cloudinary_folder', "TEXT NOT NULL DEFAULT ''"],
+  ];
+  for (const [name, def] of wanted) {
+    if (!existing.has(name)) {
+      db.exec(`ALTER TABLE accounts ADD COLUMN ${name} ${def};`);
+      logger.info(`migrated: added accounts.${name}`);
+    }
+  }
 }
 
 module.exports = { getDb, ACCOUNT_COLUMNS };

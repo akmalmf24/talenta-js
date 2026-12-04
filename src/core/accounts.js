@@ -12,7 +12,7 @@ const logger = getLogger('accounts');
 const WRITABLE = new Set(ACCOUNT_COLUMNS);
 const BOOL_FIELDS = new Set(['wfa_only', 'enabled']);
 // Secrets are never sent to the browser; exposed as has_<field> booleans.
-const SECRET_FIELDS = new Set(['password', 'telegram_bot_token']);
+const SECRET_FIELDS = new Set(['password', 'telegram_bot_token', 'cloudinary_api_secret']);
 
 function nowIso() {
   // Local (configured timezone) time, so action-log and created/updated stamps
