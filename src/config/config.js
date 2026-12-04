@@ -38,6 +38,12 @@ module.exports = {
   // run under Xvfb (see scripts/run-headed-vps.sh) rather than disabling it.
   LOGIN_HEADED: !/^false$/i.test(env('LOGIN_HEADED', 'true')),
 
+  // Reminder: if an account still hasn't clocked in/out this many minutes after
+  // its scheduled time, send a Telegram nudge (once per day per action). Set
+  // REMINDER_ENABLED=false to turn it off.
+  REMINDER_ENABLED: !/^false$/i.test(env('REMINDER_ENABLED', 'true')),
+  REMINDER_DELAY_MINUTES: Math.max(1, parseInt(env('REMINDER_DELAY_MINUTES', '30'), 10) || 30),
+
   // Default mobile-device headers, used when an account leaves them blank.
   DEVICE_DEFAULTS: {
     device_id: env('DEFAULT_DEVICE_ID', '306ec412e1785171'),

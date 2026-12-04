@@ -7,6 +7,7 @@ const crypto = require('crypto');
 const accounts = require('./accounts');
 const jobs = require('./jobs');
 const time = require('./time');
+const config = require('../config/config');
 const { getLogger } = require('./logger');
 
 const logger = getLogger('scheduler');
@@ -43,22 +44,43 @@ async function tick(now, dateStr, fired) {
 
   for (const account of all) {
     if (!account.enabled) continue;
-    const accFired = fired[account.id] || (fired[account.id] = { clockin: false, clockout: false });
+    const accFired =
+      fired[account.id] ||
+      (fired[account.id] = { clockin: false, clockout: false, remind_clockin: false, remind_clockout: false });
 
     for (const [action, runner] of [
       ['clockin', jobs.clockInForAccount],
       ['clockout', jobs.clockOutForAccount],
     ]) {
-      if (accFired[action]) continue;
       const target = targetTime(now, dateStr, account, action);
-      const graceEnd = target.plus({ minutes: GRACE_MINUTES });
-      if (target <= now && now <= graceEnd) {
-        accFired[action] = true;
-        logger.info(`[${account.label}] ${action} due (target ${target.toFormat('HH:mm')}, now ${now.toFormat('HH:mm')})`);
-        try {
-          await runner(account, 'auto');
-        } catch (error) {
-          logger.error(`job error for account #${account.id} ${action}: ${error.message}`);
+
+      // Auto clock in/out within [target, target+GRACE].
+      if (!accFired[action]) {
+        const graceEnd = target.plus({ minutes: GRACE_MINUTES });
+        if (target <= now && now <= graceEnd) {
+          accFired[action] = true;
+          logger.info(`[${account.label}] ${action} due (target ${target.toFormat('HH:mm')}, now ${now.toFormat('HH:mm')})`);
+          try {
+            await runner(account, 'auto');
+          } catch (error) {
+            logger.error(`job error for account #${account.id} ${action}: ${error.message}`);
+          }
+        }
+      }
+
+      // Reminder within [target+DELAY, target+DELAY+GRACE] if still not clocked.
+      const rkey = `remind_${action}`;
+      if (config.REMINDER_ENABLED && !accFired[rkey]) {
+        const remindAt = target.plus({ minutes: config.REMINDER_DELAY_MINUTES });
+        const remindEnd = remindAt.plus({ minutes: GRACE_MINUTES });
+        if (remindAt <= now && now <= remindEnd) {
+          accFired[rkey] = true;
+          logger.info(`[${account.label}] ${action} reminder check (target+${config.REMINDER_DELAY_MINUTES}m)`);
+          try {
+            await jobs.remindIfMissing(account, action);
+          } catch (error) {
+            logger.error(`reminder error for account #${account.id} ${action}: ${error.message}`);
+          }
         }
       }
     }

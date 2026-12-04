@@ -194,4 +194,74 @@ function clockOutForAccount(account, trigger = 'auto', force = false) {
   return runClock(account, 'clockout', trigger, force);
 }
 
-module.exports = { clockInForAccount, clockOutForAccount };
+// Send a Telegram nudge if the account still hasn't clocked in/out, using the
+// real Talenta status (so a manual clock in the app counts). Called by the
+// scheduler at (scheduled time + REMINDER_DELAY_MINUTES). Never clocks — it
+// only reminds. Silent (no action) when nothing needs reminding.
+async function remindIfMissing(account, action) {
+  const isOut = action === 'clockout';
+  const label = account.label || `#${account.id}`;
+  const verb = isOut ? 'clock out' : 'clock in';
+
+  // 1. Token (login happens here only if there's no valid cached one).
+  let token;
+  try {
+    token = await tokenStore.ensureToken(account);
+  } catch (error) {
+    logger.warn(`[${label}] reminder auth failed: ${error.message}`);
+    return;
+  }
+
+  // 2. Real shift + clock status, with a one-time re-login on 401.
+  let shiftInfo = null;
+  try {
+    shiftInfo = await talenta.getCurrentShift(account, token);
+  } catch (error) {
+    if (error instanceof talenta.AuthError) {
+      try {
+        token = await tokenStore.ensureToken(account, true);
+        shiftInfo = await talenta.getCurrentShift(account, token);
+      } catch (retryError) {
+        logger.warn(`[${label}] reminder shift lookup failed: ${retryError.message}`);
+        return;
+      }
+    } else {
+      logger.warn(`[${label}] reminder shift lookup failed: ${error.message}`);
+      return;
+    }
+  }
+
+  // 3. No shift today (day off / holiday) → nothing to remind about.
+  if (!shiftInfo || (!shiftInfo.shift && !shiftInfo.office_hour_id)) {
+    logger.info(`[${label}] ${verb} reminder skipped - no shift today`);
+    return;
+  }
+
+  // 4. Already done? Trust the API status, with our own record as a backup.
+  const todayStr = time.todayStr();
+  const state = accounts.getClockState(account.id, todayStr);
+  const clockedIn = !!shiftInfo.has_clocked_in || !!state.clock_in_at;
+  const clockedOut = !!shiftInfo.has_clocked_out || !!state.clock_out_at;
+
+  if (isOut) {
+    if (!clockedIn) return;   // never clocked in: the clock-in reminder covers it
+    if (clockedOut) return;   // already clocked out
+  } else if (clockedIn) {
+    return;                   // already clocked in
+  }
+
+  // 5. Still missing → nudge.
+  const schedule = isOut ? account.clock_out_time || '18:15' : account.clock_in_time || '08:50';
+  const emoji = isOut ? '🏃' : '⏰';
+  await telegram.sendTelegramMessage(
+    `${emoji} Reminder (${label})\n\n` +
+      `Kamu belum ${verb}.\n` +
+      `Jadwal: ${schedule} — sekarang ${nowZoned().toFormat('HH:mm')}.\n` +
+      `Jangan lupa ${verb} ya!`,
+    account
+  );
+  accounts.logAction(account, action, 'reminded', `Reminder sent: belum ${verb}`, 'reminder');
+  logger.info(`[${label}] ${verb} reminder sent`);
+}
+
+module.exports = { clockInForAccount, clockOutForAccount, remindIfMissing };
