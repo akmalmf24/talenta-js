@@ -32,6 +32,8 @@ SQLite.
 - **Schedule viewer** — monthly calendar of each account's Talenta shifts.
 - **Activity log** — recent clock attempts with success / skipped / failed status.
 - **Telegram notifications** — optional per-account bot token/chat id (falls back to a global one).
+- **Missed-clock reminders** — if an account still hasn't clocked in/out a configurable number of minutes after its scheduled time, it sends a Telegram nudge (once per day per action), using the real Talenta status so a manual clock in the app counts.
+- **Dynamic selfie photo (Cloudinary, optional)** — per account, pull a random image from a single Cloudinary folder as the uploaded selfie; falls back to a blank photo if unset or if Cloudinary fails for any reason.
 - **Duplicate prevention** — checks today's status (and our own record) before posting, so manual + auto never double-clock.
 - **Browser login, cached** — one Chromium login produces a ~16-day access token, reused across restarts; it re-logs in automatically only when the token expires or is rejected.
 
@@ -133,6 +135,8 @@ are managed in the panel.
 | `PORT` | Web server port (default `8000`) |
 | `TZ` | Timezone for schedules & clock targets (default `Asia/Jakarta`) |
 | `LOGIN_HEADED` | Keep `true`; headless Chromium is blocked by the WAF |
+| `REMINDER_ENABLED` | Send a Telegram reminder when a clock is missed (default `true`) |
+| `REMINDER_DELAY_MINUTES` | Minutes after the scheduled time before reminding (default `30`) |
 | `DEFAULT_DEVICE_ID` / `DEFAULT_APP_VERSION` / `DEFAULT_DEVICE_MODEL` / `DEFAULT_OS_VERSION` | Mobile-device header defaults, used when an account leaves them blank |
 | `SELFIE_PHOTO_PATH` | Photo uploaded with each clock (default `src/assets/blank.jpg`, a blank frame) |
 | `EMAIL` / `PASSWORD` / `COMPANY_ID` / … | Optional: seed **one** account on first run (then manage the rest in the panel) |
@@ -146,10 +150,27 @@ are managed in the panel.
 - **Latitude / Longitude** — the coordinates submitted with the clock.
 - **Device (optional)** — Device ID / App version / Device model / OS version; blank falls back to the `DEFAULT_*` values.
 - **Telegram** — per-account bot token / chat id (optional).
+- **Selfie photo (Cloudinary, optional)** — Cloud name / API key / API secret / Folder; blank uses the default blank photo (see below).
 
 > **Note on the selfie photo:** the mobile clock in/out endpoint requires a
 > `selfie_photo` file. Face recognition is off for the target company, so a blank
 > black image (`src/assets/blank.jpg`) is accepted and used by default.
+
+#### Dynamic selfie via Cloudinary (optional)
+
+Fill the **Cloudinary** fields on an account to upload a real, varying selfie
+instead of the blank image:
+
+- **Cloud name / API key / API secret** — from your Cloudinary dashboard.
+- **Folder** — one flat folder holding all the selfies for that account. Each
+  clock picks a **random** image from it (not per-day). Leave blank to use any
+  image in the account.
+
+The three credentials are all required to enable it; the **API secret** is a
+protected field (write-only in the panel, shown as `Saved` once set). If any
+field is missing, or the Cloudinary call fails for **any** reason (wrong
+credentials, rate limit, network error, empty folder), it **silently falls back**
+to the blank photo — a clock in/out never fails because of the selfie source.
 
 ### Telegram notifications (optional)
 
@@ -179,12 +200,13 @@ talenta/
 │   ├── config/config.js       # environment configuration
 │   ├── api/
 │   │   ├── talenta.js         # mobile API client (shift, clock, calendar)
-│   │   └── mekari-login.js    # Chromium OAuth2 PKCE login
+│   │   ├── mekari-login.js    # Chromium OAuth2 PKCE login
+│   │   └── cloudinary-image.js # optional random selfie from a Cloudinary folder
 │   ├── core/
 │   │   ├── db.js              # SQLite schema (node:sqlite)
 │   │   ├── accounts.js        # account CRUD, logs, clock state
 │   │   ├── token-store.js     # access tokens + single-flight login + re-login
-│   │   ├── jobs.js            # clock in/out logic (gating, retry, alerts)
+│   │   ├── jobs.js            # clock in/out logic (gating, retry, alerts, reminders)
 │   │   ├── scheduler.js       # tick loop + deterministic jitter
 │   │   ├── telegram.js        # notifications
 │   │   ├── logger.js          # logging
@@ -225,11 +247,22 @@ talenta/
 4. `POST .../attendance_clocks` as multipart: event type, office hour id, schedule date, coordinates, and the selfie photo.
 5. Record the clock locally so the panel reflects it immediately (the API lags a few minutes).
 
+The **selfie photo** is a random image from the account's Cloudinary folder when
+configured, otherwise the bundled blank frame; any Cloudinary error falls back to
+the blank photo so the clock still goes through.
+
 ### Scheduler
 
 A 30-second tick loop reads accounts fresh each time (panel edits apply live),
 computes each account's target time plus a deterministic daily jitter, and fires
 once per action per day within a 10-minute grace window, weekdays only.
+
+### Reminders
+
+For each account/action, `REMINDER_DELAY_MINUTES` after the (jittered) scheduled
+time, the bot checks the real Talenta status. If you still haven't clocked, it
+sends a Telegram nudge — once per day per action, only on days with a shift. The
+clock-out reminder fires only when you clocked in but haven't clocked out yet.
 
 ## REST API
 
@@ -261,6 +294,7 @@ All under `/api`, protected by the panel session.
 - **Login times out / stuck** — the WAF blocks headless Chromium. Keep `LOGIN_HEADED=true`; on a server, run under Xvfb (the Docker image or `run-headed-vps.sh`). An OTP/captcha step also can't be solved automatically.
 - **`no company_id set`** — set the account's Company ID in the panel.
 - **Clock fails with a non-200** — check the account's shift for today (there may be no active shift / office hour), and that the selfie photo exists.
+- **Cloudinary selfie not used** — all three credentials must be set, and the folder must contain images. On any Cloudinary error the log shows a `using default photo` warning and the clock proceeds with the blank image.
 - **Schedule viewer empty** — verify the Company ID; a transient upstream hiccup can return empty for a moment.
 - **Activity log time looks off** — timestamps use `TZ` (default `Asia/Jakarta`); set `TZ` to your timezone.
 
